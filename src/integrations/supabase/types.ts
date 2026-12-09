@@ -17,16 +17,17 @@ export type Database = {
       sheet_snapshots: {
         Row: {
           created_at: string
-          dataset: Json
+          dataset: NonNullable<Json>
           expense_count: number
           investment_count: number
           spreadsheet_id: string
           synced_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          dataset: Json
+          dataset: NonNullable<Json>
           expense_count?: number
           investment_count?: number
           spreadsheet_id: string
@@ -35,7 +36,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          dataset?: Json
+          dataset?: NonNullable<Json>
           expense_count?: number
           investment_count?: number
           spreadsheet_id?: string
@@ -53,6 +54,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           default_person?: string | null
