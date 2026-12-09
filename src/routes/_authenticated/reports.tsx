@@ -348,7 +348,10 @@ function Reports({ data }: { data: ExpenseDataset }) {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(9);
       doc.text(
-        `Earned ${money(earned)} · Spends ${money(spent)} · Loans ${money(loanPaid)} · Invested ${money(invested)} · Outflow ${money(outflow)}`,
+        [
+          `Earned ${money(earned)} · Spends ${money(spent)} · Loans ${money(loanPaid)}`,
+          `Invested ${money(invested)} · Outflow ${money(outflow)}`,
+        ],
         margin,
         margin + 11,
       );
@@ -529,7 +532,7 @@ function Reports({ data }: { data: ExpenseDataset }) {
               <Donut buckets={earningCats} />
             </ChartPanel>
             <ChartPanel title="Earnings by person">
-              <RankedBars buckets={earningUsers} label={userLabel} emptyMessage="No earnings here." />
+              <RankedBars buckets={earningUsers} emptyMessage="No earnings here." />
             </ChartPanel>
           </div>
 

@@ -925,6 +925,10 @@ export const addEarning = createServerFn({ method: "POST" })
     if (!Number.isFinite(amount) || amount <= 0) throw new Error("Enter an amount greater than zero.");
     const date = String(input.date ?? "").trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Choose a valid date.");
+    const parsedDate = new Date(`${date}T00:00:00`);
+    if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
+      throw new Error("Choose a valid date.");
+    }
     if (date > todayIsoDate()) throw new Error("Date cannot be in the future.");
     const category = String(input.category ?? "").trim();
     const user = String(input.user ?? "").trim();

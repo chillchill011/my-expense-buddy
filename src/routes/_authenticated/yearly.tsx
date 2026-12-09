@@ -80,6 +80,7 @@ type YearRow = {
   spends: number;
   invested: number;
   loans: number;
+  earnings: number;
   outflow: number;
   rate: number;
   avgMonthly: number;
@@ -92,21 +93,22 @@ function Yearly({ data }: { data: ExpenseDataset }) {
   const currentYear = now.getFullYear();
 
   const allRows = useMemo<YearRow[]>(() => {
-    const totals = new Map<number, { spends: number; invested: number; loans: number }>();
-    const add = (date: string, field: "spends" | "invested" | "loans", amount: number) => {
+    const totals = new Map<number, { spends: number; invested: number; loans: number; earnings: number }>();
+    const add = (date: string, field: "spends" | "invested" | "loans" | "earnings", amount: number) => {
       const y = yearOf(date);
       if (!y || y > currentYear) return;
-      const t = totals.get(y) ?? { spends: 0, invested: 0, loans: 0 };
+      const t = totals.get(y) ?? { spends: 0, invested: 0, loans: 0, earnings: 0 };
       t[field] += amount;
       totals.set(y, t);
     };
     data.expenses.forEach((e) => add(e.date, "spends", e.amount));
     data.investments.forEach((i) => add(i.date, "invested", i.amount));
     data.loanRepayments.forEach((l) => add(l.date, "loans", l.amount));
+    data.earnings.forEach((earning) => add(earning.date, "earnings", earning.amount));
     const first = totals.size ? Math.min(...totals.keys()) : currentYear;
     const rows: YearRow[] = [];
     for (let y = first; y <= currentYear; y++) {
-      const t = totals.get(y) ?? { spends: 0, invested: 0, loans: 0 };
+      const t = totals.get(y) ?? { spends: 0, invested: 0, loans: 0, earnings: 0 };
       const outflow = t.spends + t.loans;
       const months = y === currentYear ? now.getMonth() + 1 : 12;
       const prev = rows[rows.length - 1];
@@ -130,10 +132,12 @@ function Yearly({ data }: { data: ExpenseDataset }) {
     Spends: r.spends,
     Invested: r.invested,
     Loans: r.loans,
+    Earnings: r.earnings,
   }));
-  const hasData = rows.some((r) => r.spends || r.invested || r.loans);
+  const hasData = rows.some((r) => r.spends || r.invested || r.loans || r.earnings);
 
   const totalInvested = rows.reduce((a, r) => a + r.invested, 0);
+  const totalEarned = rows.reduce((a, r) => a + r.earnings, 0);
   const avgOutflow = rows.length ? rows.reduce((a, r) => a + r.outflow, 0) / rows.length : 0;
   const firstWithSpend = rows.find((r) => r.spends > 0);
   const last = rows[rows.length - 1];
@@ -222,8 +226,9 @@ function Yearly({ data }: { data: ExpenseDataset }) {
         <SelectField value={horizon} onChange={setHorizon} options={HORIZONS} ariaLabel="Time range" />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
         <StatCard label="Total invested" value={moneyCompact(totalInvested)} tone="primary" hint="Across the chosen years" />
+        <StatCard label="Total earnings" value={moneyCompact(totalEarned)} tone="positive" hint="Across the chosen years" />
         <StatCard
           label="Spend trend"
           value={trend === null ? "—" : `${trend > 0 ? "+" : ""}${trend.toFixed(0)}%`}
@@ -250,6 +255,7 @@ function Yearly({ data }: { data: ExpenseDataset }) {
                 <tr className="border-b border-border text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                   <th className="py-2 pr-3">Year</th>
                   <th className="py-2 pr-3 text-right">Spends</th>
+                  <th className="py-2 pr-3 text-right">Earnings</th>
                   <th className="py-2 pr-3 text-right">Invested</th>
                   <th className="py-2 pr-3 text-right">Loans</th>
                   <th className="py-2 pr-3 text-right">Outflow</th>
@@ -263,6 +269,7 @@ function Yearly({ data }: { data: ExpenseDataset }) {
                   <tr key={r.year} className="border-b border-border/60 last:border-0">
                     <td className="py-2.5 pr-3 font-semibold">{r.year}</td>
                     <td className="py-2.5 pr-3 text-right">{money(r.spends)}</td>
+                    <td className="py-2.5 pr-3 text-right">{money(r.earnings)}</td>
                     <td className="py-2.5 pr-3 text-right">{money(r.invested)}</td>
                     <td className="py-2.5 pr-3 text-right">{money(r.loans)}</td>
                     <td className="py-2.5 pr-3 text-right">{money(r.outflow)}</td>
@@ -286,7 +293,7 @@ function Yearly({ data }: { data: ExpenseDataset }) {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel>
-          <SectionHeading title="Spends vs investments" description="Are investments growing faster than spending?" />
+          <SectionHeading title="Earnings, spends & investments" description="Compare money received with spending and investing." />
           {hasData ? (
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={chartRows}>
@@ -297,6 +304,7 @@ function Yearly({ data }: { data: ExpenseDataset }) {
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Bar dataKey="Spends" fill={colorAt(0)} radius={[4, 4, 0, 0]} />
                 <Bar dataKey="Invested" fill={colorAt(1)} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Earnings" fill={colorAt(5)} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           ) : (

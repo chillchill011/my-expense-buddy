@@ -9,7 +9,7 @@ import { BudgetPanel } from "@/components/BudgetPanel";
 import { EarningAdd } from "@/components/EarningAdd";
 import { DataLoadError, DataQualityNotice, SetupNotice } from "@/components/DashboardState";
 import { SelectField } from "@/components/Filters";
-import { EmptyState, Panel, SectionHeading, UserSplit } from "@/components/Panels";
+import { Panel, SectionHeading, UserSplit } from "@/components/Panels";
 import { QuickAdd } from "@/components/QuickAdd";
 
 import { DeltaBadge, StatCard } from "@/components/StatCard";

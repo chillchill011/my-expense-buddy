@@ -16,13 +16,12 @@ import {
   type Row,
 } from "./expense-normalize";
 import { a1, batchGetRanges, listTabTitles } from "./sheets.server";
-import { DEFAULT_EARNING_CATEGORIES } from "./earnings";
+import { DEFAULT_EARNING_CATEGORIES, normalizeEarningRows } from "./earnings";
 import type {
   CategoryRule,
   DataQualityIssue,
   Expense,
   ExpenseDataset,
-  Earning,
   Investment,
   InvestmentAccount,
   LoanAccount,
@@ -262,21 +261,7 @@ export async function loadExpenseDataset(
   const budgets = Array.from(budgetMap.values()).sort((a, b) => (a.month < b.month ? 1 : -1));
 
   // --- Earnings: Date | Amount | Category | User | Description ---
-  const earnings: Earning[] = [];
-  for (const row of rowsFor(earningsRange)) {
-    if (isHeaderRow(row)) continue;
-    const date = parseDate(row[0]);
-    const amount = parseAmount(row[1]);
-    if (!date || amount === null || amount === 0) continue;
-    earnings.push({
-      date,
-      amount,
-      category: normalizeLabel(row[2]) || "Other",
-      user: text(row[3]) || "unknown",
-      description: text(row[4]),
-    });
-  }
-  earnings.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const earnings = normalizeEarningRows(rowsFor(earningsRange));
 
   const earningCategories = Array.from(
     new Set([
