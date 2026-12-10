@@ -37,12 +37,12 @@ export const Route = createFileRoute("/_authenticated/reports")({
       {
         name: "description",
         content:
-          "Detailed charts of spending, investments and loan payments, filtered by year, month, category and person.",
+          "Detailed charts of earnings, spending, investments and loan payments, filtered by year, month, category and person.",
       },
       { property: "og:title", content: "Reports | Rupeeflow" },
       {
         property: "og:description",
-        content: "Spending, investing and loan charts with per-person and per-category comparisons.",
+        content: "Earning, spending, investment and loan charts with per-person and per-category comparisons.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -532,7 +532,7 @@ function Reports({ data }: { data: ExpenseDataset }) {
               <Donut buckets={earningCats} />
             </ChartPanel>
             <ChartPanel title="Earnings by person">
-              <RankedBars buckets={earningUsers} emptyMessage="No earnings here." />
+              <Donut buckets={earningUsers} label={userLabel} />
             </ChartPanel>
           </div>
 

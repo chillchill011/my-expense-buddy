@@ -34,12 +34,12 @@ export const Route = createFileRoute("/_authenticated/yearly")({
       { title: "Yearly comparison | Rupeeflow" },
       {
         name: "description",
-        content: "Compare yearly spends, investments and loan payments over 1, 2, 3, 5 or 10 years.",
+        content: "Compare yearly earnings, spends, investments and loan payments over 1, 2, 3, 5 or 10 years.",
       },
       { property: "og:title", content: "Yearly comparison | Rupeeflow" },
       {
         property: "og:description",
-        content: "Your long-term money trend: spends vs investments, year by year.",
+        content: "Your long-term money trend: earnings, spends and investments, year by year.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -202,6 +202,7 @@ function Yearly({ data }: { data: ExpenseDataset }) {
   };
   data.expenses.forEach((e) => addMember(e.date, e.user, e.amount, "spends"));
   data.investments.forEach((i) => addMember(i.date, i.user, i.amount, "invested"));
+  data.earnings.forEach((earning) => addMember(earning.date, earning.user, earning.amount, "earned"));
   const memberList = [...members].sort();
   const memberRows = years.map((y) => ({ key: String(y), ...(memberMap.get(y) ?? {}) }));
 
@@ -220,7 +221,7 @@ function Yearly({ data }: { data: ExpenseDataset }) {
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight">Yearly comparison</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Your long-term picture — spends, investments and loans, year by year.
+            Your long-term picture — earnings, spends, investments and loans, year by year.
           </p>
         </div>
         <SelectField value={horizon} onChange={setHorizon} options={HORIZONS} ariaLabel="Time range" />
@@ -250,7 +251,7 @@ function Yearly({ data }: { data: ExpenseDataset }) {
           <EmptyState message="No entries in this time range." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
+            <table className="w-full min-w-[760px] text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                   <th className="py-2 pr-3">Year</th>
@@ -400,7 +401,7 @@ function Yearly({ data }: { data: ExpenseDataset }) {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel>
-          <SectionHeading title="Who spent & invested" description="Each person's yearly spends and investments." />
+          <SectionHeading title="Who earned, spent & invested" description="Each person's yearly earnings, spends and investments." />
           {memberList.length ? (
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={memberRows}>
@@ -412,6 +413,7 @@ function Yearly({ data }: { data: ExpenseDataset }) {
                 {memberList.flatMap((m, i) => [
                   <Bar key={`${m}s`} dataKey={`${m} · spends`} stackId="s" fill={colorAt(i * 2)} />,
                   <Bar key={`${m}i`} dataKey={`${m} · invested`} stackId="i" fill={colorAt(i * 2 + 1)} />,
+                  <Bar key={`${m}e`} dataKey={`${m} · earned`} stackId="e" fill={colorAt(i * 3 + 2)} />,
                 ])}
               </BarChart>
             </ResponsiveContainer>

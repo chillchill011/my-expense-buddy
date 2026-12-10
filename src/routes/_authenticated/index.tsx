@@ -115,7 +115,6 @@ function Overview({ data }: { data: ExpenseDataset }) {
   return (
     <div className="space-y-6">
       <QuickAdd data={data} />
-      <EarningAdd data={data} />
 
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -126,12 +125,15 @@ function Overview({ data }: { data: ExpenseDataset }) {
             {monthExpenses.length} transactions recorded
           </p>
         </div>
-        <SelectField
-          ariaLabel="Choose month"
-          value={month}
-          onChange={setMonth}
-          options={months.map((key: string) => ({ value: key, label: monthLabel(key) }))}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <SelectField
+            ariaLabel="Choose month"
+            value={month}
+            onChange={setMonth}
+            options={months.map((key: string) => ({ value: key, label: monthLabel(key) }))}
+          />
+          <EarningAdd data={data} />
+        </div>
       </header>
 
       <DataQualityNotice issues={issues} />
