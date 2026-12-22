@@ -17,6 +17,7 @@ import {
 } from "./expense-normalize";
 import { a1, batchGetRanges, listTabTitles } from "./sheets.server";
 import { DEFAULT_EARNING_CATEGORIES, normalizeEarningRows } from "./earnings";
+import { normalizeInvestmentRedemptionRows } from "./investment-redemptions";
 import type {
   CategoryRule,
   DataQualityIssue,
@@ -35,6 +36,7 @@ const INVESTMENT_MASTER_TAB = "Investment Master";
 export const BUDGET_TAB = "Monthly Budgets";
 const EARNING_MASTER_TAB = "Earning Master";
 const EARNINGS_TAB = "Earnings";
+const INVESTMENT_REDEMPTIONS_TAB = "Investment Redemptions";
 
 
 /** The bot has used both spellings over time. */
@@ -87,6 +89,9 @@ export async function loadExpenseDataset(
   const budgetRange = titles.includes(BUDGET_TAB) ? a1(BUDGET_TAB, "A2:D") : null;
   const earningMasterRange = titles.includes(EARNING_MASTER_TAB) ? a1(EARNING_MASTER_TAB, "A2:A") : null;
   const earningsRange = titles.includes(EARNINGS_TAB) ? a1(EARNINGS_TAB, "A2:E") : null;
+  const investmentRedemptionsRange = titles.includes(INVESTMENT_REDEMPTIONS_TAB)
+    ? a1(INVESTMENT_REDEMPTIONS_TAB, "A2:E")
+    : null;
 
   for (const r of [
     masterRange,
@@ -96,6 +101,7 @@ export async function loadExpenseDataset(
     budgetRange,
     earningMasterRange,
     earningsRange,
+    investmentRedemptionsRange,
   ]) {
     if (r) ranges.push(r);
   }
@@ -262,6 +268,7 @@ export async function loadExpenseDataset(
 
   // --- Earnings: Date | Amount | Category | User | Description ---
   const earnings = normalizeEarningRows(rowsFor(earningsRange));
+  const investmentRedemptions = normalizeInvestmentRedemptionRows(rowsFor(investmentRedemptionsRange));
 
   const earningCategories = Array.from(
     new Set([
@@ -278,7 +285,7 @@ export async function loadExpenseDataset(
     .sort();
 
   const users = Array.from(
-    new Set([...expenses, ...investments, ...loanRepayments, ...earnings].map((e) => e.user)),
+    new Set([...expenses, ...investments, ...loanRepayments, ...earnings, ...investmentRedemptions].map((e) => e.user)),
   )
     .filter((u) => u && u !== "unknown")
     .sort();
@@ -286,6 +293,7 @@ export async function loadExpenseDataset(
   const data: ExpenseDataset = {
     expenses,
     investments,
+    investmentRedemptions,
     loanRepayments,
     earnings,
     earningCategories,

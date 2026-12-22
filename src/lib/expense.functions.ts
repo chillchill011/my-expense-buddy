@@ -697,6 +697,8 @@ const LOAN_REPAYMENT_HEADERS = ["Date", "Amount", "User", "Loan", "Description"]
 const BUDGET_HEADERS = ["Month", "Budget Amount", "Notes", "Updated"];
 const EARNING_MASTER_HEADERS = ["Category"];
 const EARNINGS_HEADERS = ["Date", "Amount", "Category", "User", "Description"];
+const INVESTMENT_REDEMPTIONS_TAB = "Investment Redemptions";
+const INVESTMENT_REDEMPTION_HEADERS = ["Date", "Amount", "Category", "User", "Description"];
 
 export type AddLoanRepaymentInput = {
   amount: number;
@@ -1014,6 +1016,136 @@ export const undoEarning = createServerFn({ method: "POST" })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error("Failed to undo earning:", message);
+      return { status: "skipped", message };
+    }
+  });
+
+export type AddInvestmentRedemptionInput = {
+  amount: number;
+  date: string;
+  category: string;
+  user: string;
+  description: string;
+};
+
+export type AddInvestmentRedemptionResult =
+  | { status: "added"; tab: string; row: number | null; date: string; createdTab: boolean }
+  | { status: "error"; message: string };
+
+/** Logs cash received from an investment without changing any contribution rows. */
+export const addInvestmentRedemption = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: AddInvestmentRedemptionInput) => {
+    const amount = Number(input.amount);
+    if (!Number.isFinite(amount) || amount <= 0) throw new Error("Enter a cash-in amount greater than zero.");
+    const date = String(input.date ?? "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Choose a valid date.");
+    const parsedDate = new Date(`${date}T00:00:00`);
+    if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
+      throw new Error("Choose a valid date.");
+    }
+    if (date > todayIsoDate()) throw new Error("Date cannot be in the future.");
+    const category = String(input.category ?? "").trim();
+    const user = String(input.user ?? "").trim();
+    if (!category) throw new Error("Choose an investment category.");
+    if (!user) throw new Error("Choose who received the cash-in.");
+    return {
+      amount,
+      date,
+      category: category.slice(0, 120),
+      user: user.slice(0, 60),
+      description: String(input.description ?? "").trim().slice(0, 300),
+    } satisfies AddInvestmentRedemptionInput;
+  })
+  .handler(async ({ data, context }): Promise<AddInvestmentRedemptionResult> => {
+    const { appendRow, ensureTab } = await import("./sheets.server");
+    const { invalidateExpenseCache } = await import("./expense-data.server");
+    const { appendToSnapshot } = await import("./snapshot.server");
+    const [year, month, day] = data.date.split("-") as [string, string, string];
+    const displayDate = `${day}/${month}/${year}`;
+
+    try {
+      const spreadsheetId = await spreadsheetFor(context);
+      if (!spreadsheetId) return { status: "error", message: "Link your Google Sheet before recording a cash-in." };
+
+      const createdTab = await ensureTab(
+        spreadsheetId,
+        INVESTMENT_REDEMPTIONS_TAB,
+        INVESTMENT_REDEMPTION_HEADERS,
+      );
+      const row = await appendRow(spreadsheetId, INVESTMENT_REDEMPTIONS_TAB, [
+        displayDate,
+        data.amount,
+        data.category,
+        data.user,
+        data.description,
+      ]);
+      invalidateExpenseCache(spreadsheetId);
+      await appendToSnapshot(context.supabase, context.userId, spreadsheetId, {
+        kind: "investmentRedemption",
+        row: { date: data.date, amount: data.amount, category: data.category, user: data.user, description: data.description },
+      });
+      return { status: "added", tab: INVESTMENT_REDEMPTIONS_TAB, row, date: displayDate, createdTab };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error("Failed to add investment cash-in:", message);
+      return { status: "error", message };
+    }
+  });
+
+/** Removes a just-added cash-in only when its original Sheet row still matches. */
+export const undoInvestmentRedemption = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: {
+    row: number;
+    date: string;
+    amount: number;
+    category: string;
+    user: string;
+    description: string;
+  }) => ({
+    row: Number(input.row),
+    date: String(input.date ?? ""),
+    amount: Number(input.amount),
+    category: String(input.category ?? "").trim(),
+    user: String(input.user ?? "").trim(),
+    description: String(input.description ?? "").trim(),
+  }))
+  .handler(async ({ data, context }): Promise<{ status: "removed" | "skipped"; message?: string }> => {
+    const { a1, deleteRow, getRange } = await import("./sheets.server");
+    const { invalidateExpenseCache } = await import("./expense-data.server");
+    const { removeFromSnapshot } = await import("./snapshot.server");
+    const { parseAmount, parseDate, normalizeLabel, text } = await import("./expense-normalize");
+
+    try {
+      const spreadsheetId = await spreadsheetFor(context);
+      if (!spreadsheetId) return { status: "skipped", message: "No sheet is linked." };
+      const row = (await getRange(spreadsheetId, a1(INVESTMENT_REDEMPTIONS_TAB, `A${data.row}:E${data.row}`)))[0];
+      const date = parseDate(row?.[0]);
+      if (
+        !row ||
+        date !== data.date ||
+        parseAmount(row[1]) !== data.amount ||
+        normalizeLabel(row[2]) !== data.category ||
+        text(row[3]) !== data.user ||
+        text(row[4]) !== data.description
+      ) {
+        return { status: "skipped", message: "That cash-in has changed in the sheet." };
+      }
+      await deleteRow(spreadsheetId, INVESTMENT_REDEMPTIONS_TAB, data.row);
+      invalidateExpenseCache(spreadsheetId);
+      await removeFromSnapshot(context.supabase, context.userId, spreadsheetId, {
+        kind: "investmentRedemption",
+        date,
+        amount: data.amount,
+        category: data.category,
+        user: data.user,
+        description: data.description,
+      });
+      return { status: "removed" };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error("Failed to undo investment cash-in:", message);
       return { status: "skipped", message };
     }
   });

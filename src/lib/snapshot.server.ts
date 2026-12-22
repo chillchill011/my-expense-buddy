@@ -11,10 +11,12 @@ import type {
   ExpenseDataset,
   Earning,
   Investment,
+  InvestmentRedemption,
   LoanRepayment,
   MonthlyBudget,
 } from "./expense-types";
 import { withEarningsDefaults } from "./earnings";
+import { withInvestmentRedemptionDefaults } from "./investment-redemptions";
 
 /** Loose shape of the authenticated Supabase client handed to server functions. */
 export type Db = { from: (table: string) => any };
@@ -37,7 +39,7 @@ export async function readSnapshot(
     .maybeSingle();
 
   if (error || !data?.dataset) return null;
-  const dataset = withEarningsDefaults(data.dataset as ExpenseDataset);
+  const dataset = withInvestmentRedemptionDefaults(withEarningsDefaults(data.dataset as ExpenseDataset));
   return {
     data: dataset as ExpenseDataset,
     syncedAt: new Date(data.synced_at as string).getTime(),
@@ -81,6 +83,7 @@ export async function appendToSnapshot(
     | { kind: "expense"; row: Expense }
     | { kind: "earning"; row: Earning }
     | { kind: "investment"; row: Investment }
+    | { kind: "investmentRedemption"; row: InvestmentRedemption }
     | { kind: "loanRepayment"; row: LoanRepayment },
 ): Promise<void> {
   const snapshot = await readSnapshot(db, userId, spreadsheetId);
@@ -105,6 +108,8 @@ export async function appendToSnapshot(
     }
   } else if (entry.kind === "loanRepayment") {
     data.loanRepayments = [entry.row, ...(data.loanRepayments ?? [])].sort(byDateDesc);
+  } else if (entry.kind === "investmentRedemption") {
+    data.investmentRedemptions = [entry.row, ...(data.investmentRedemptions ?? [])].sort(byDateDesc);
   } else {
     data.investments = [entry.row, ...data.investments].sort(byDateDesc);
   }
@@ -147,6 +152,7 @@ export async function removeFromSnapshot(
         sheet?: string;
       }
     | { kind: "investment"; date: string; amount: number; category: string }
+    | { kind: "investmentRedemption"; date: string; amount: number; category: string; user: string; description: string }
     | { kind: "earning"; date: string; amount: number; category: string; user: string; description: string }
     | { kind: "loanRepayment"; date: string; amount: number; loan: string },
 ): Promise<void> {
@@ -179,6 +185,13 @@ export async function removeFromSnapshot(
     );
     if (i === -1) return;
     data.loanRepayments = rows.filter((_, n) => n !== i);
+  } else if (entry.kind === "investmentRedemption") {
+    const rows = data.investmentRedemptions ?? [];
+    const i = rows.findIndex(
+      (e) => e.date === entry.date && e.amount === entry.amount && e.category === entry.category && e.user === entry.user && e.description === entry.description,
+    );
+    if (i === -1) return;
+    data.investmentRedemptions = rows.filter((_, n) => n !== i);
   } else {
     const i = data.investments.findIndex(
       (e) => e.date === entry.date && e.amount === entry.amount && e.category === entry.category,

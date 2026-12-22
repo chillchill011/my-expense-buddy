@@ -23,6 +23,15 @@ export type Investment = {
   sheet: string;
 };
 
+/** Cash returned from an investment, recorded separately from contributions. */
+export type InvestmentRedemption = {
+  date: string;
+  amount: number;
+  category: string;
+  user: string;
+  description: string;
+};
+
 export type LoanRepayment = {
   date: string;
   amount: number;
@@ -81,6 +90,7 @@ export type DataQualityIssue = {
 export type ExpenseDataset = {
   expenses: Expense[];
   investments: Investment[];
+  investmentRedemptions: InvestmentRedemption[];
   loanRepayments: LoanRepayment[];
   earnings: Earning[];
   earningCategories: string[];
@@ -101,6 +111,7 @@ export type ExpenseDataset = {
 export const EMPTY_DATASET: ExpenseDataset = {
   expenses: [],
   investments: [],
+  investmentRedemptions: [],
   loanRepayments: [],
   earnings: [],
   earningCategories: [],
