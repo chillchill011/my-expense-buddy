@@ -110,6 +110,9 @@ export async function appendToSnapshot(
     data.loanRepayments = [entry.row, ...(data.loanRepayments ?? [])].sort(byDateDesc);
   } else if (entry.kind === "investmentRedemption") {
     data.investmentRedemptions = [entry.row, ...(data.investmentRedemptions ?? [])].sort(byDateDesc);
+    if (entry.row.user && entry.row.user !== "unknown" && !data.users.includes(entry.row.user)) {
+      data.users = [...data.users, entry.row.user].sort();
+    }
   } else {
     data.investments = [entry.row, ...data.investments].sort(byDateDesc);
   }

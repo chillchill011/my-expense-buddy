@@ -16,6 +16,7 @@ import { AppShell } from "@/components/AppShell";
 import { DataLoadError, DataQualityNotice, SetupNotice } from "@/components/DashboardState";
 import { SelectField } from "@/components/Filters";
 import { InvestmentAdd } from "@/components/InvestmentAdd";
+import { InvestmentRedemptionAdd } from "@/components/InvestmentRedemptionAdd";
 import {
   ChartTooltip,
   EmptyState,
@@ -24,10 +25,12 @@ import {
   SectionHeading,
 } from "@/components/Panels";
 import { StatCard } from "@/components/StatCard";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { byCategory, byUser, colorAt, inYear, sum } from "@/lib/analytics";
 import { dashboardQueryOptions } from "@/lib/dashboard-query";
 import { yearOf } from "@/lib/expense-normalize";
-import type { ExpenseDataset, Investment } from "@/lib/expense-types";
+import { currentInvestmentHolding, totalInvestmentRedemptions } from "@/lib/investment-redemptions";
+import type { ExpenseDataset, Investment, InvestmentRedemption } from "@/lib/expense-types";
 import { MONTH_SHORT, fullDateLabel, money, moneyCompact, userLabel } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/investments")({
@@ -67,7 +70,8 @@ function InvestmentsPage() {
 }
 
 function Investments({ data }: { data: ExpenseDataset }) {
-  const { investments, investmentAccounts } = data;
+  const { investments, investmentAccounts, investmentRedemptions } = data;
+  const [historyTab, setHistoryTab] = useState("contributions");
 
   const years = useMemo(
     () => Array.from(new Set(investments.map((i) => yearOf(i.date)))).sort((a, b) => b - a),
@@ -81,6 +85,8 @@ function Investments({ data }: { data: ExpenseDataset }) {
 
   const forYear = useMemo(() => inYear(investments, year), [investments, year]);
   const lifetime = sum(investments);
+  const totalCashedIn = totalInvestmentRedemptions(investmentRedemptions);
+  const currentHolding = currentInvestmentHolding(investments, investmentRedemptions);
   const yearTotal = sum(forYear);
   const thisMonthKey = String(new Date().getMonth() + 1).padStart(2, "0");
 
@@ -142,25 +148,29 @@ function Investments({ data }: { data: ExpenseDataset }) {
 
   const issues = data.issues.filter((issue) => issue.sheet.includes("Overview"));
 
-  if (investments.length === 0) {
+  if (investments.length === 0 && investmentRedemptions.length === 0) {
     return (
       <div className="space-y-6">
         <InvestmentAdd data={data} />
-        <EmptyState message="No investments found in your sheet yet." />
+        <InvestmentRedemptionAdd data={data} />
+        <EmptyState message="No investments or cash-ins found in your sheet yet." />
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <InvestmentAdd data={data} />
+      <div className="flex flex-wrap items-center gap-2">
+        <InvestmentAdd data={data} />
+        <InvestmentRedemptionAdd data={data} />
+      </div>
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
             Investments
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Contributions grouped by the date they actually happened.
+            Current holding is total contributions minus cash received from redemptions; market gains and losses are not included.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -185,15 +195,16 @@ function Investments({ data }: { data: ExpenseDataset }) {
       <DataQualityNotice issues={issues} />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Current holding" value={money(currentHolding)} tone="primary" hint="Invested minus cash-ins · excludes market value changes" />
         <StatCard label={`Invested in ${year}`} value={money(yearTotal)} tone="primary" />
         <StatCard label="Lifetime invested" value={money(lifetime)} />
-        <StatCard
-          label={statMonthLabel}
-          value={money(statMonthTotal)}
-          tone={statMonthTotal > 0 ? "positive" : "neutral"}
-        />
-        <StatCard label="Contributions" value={String(forYear.length)} />
+        <StatCard label="Total cashed in" value={money(totalCashedIn)} hint={`${investmentRedemptions.length} cash-ins`} />
+        <StatCard label={statMonthLabel} value={money(statMonthTotal)} tone={statMonthTotal > 0 ? "positive" : "neutral"} />
       </div>
+
+      <p className="-mt-3 text-xs text-muted-foreground">
+        Current holding means original contribution amounts not yet recorded as cashed in. It is not your broker’s live portfolio value.
+      </p>
 
       <Panel>
         <SectionHeading title="Year on year" description="Contributions each year, per person" />
@@ -237,15 +248,28 @@ function Investments({ data }: { data: ExpenseDataset }) {
       </Panel>
 
       <Panel>
-        <SectionHeading
-          title={listTitle}
-          description={
-            monthSelected
-              ? `${listRows.length} contribution${listRows.length === 1 ? "" : "s"} this month`
-              : "Pick a month above to see every entry for that month"
-          }
-        />
-        <InvestmentList rows={listRows} />
+        <Tabs value={historyTab} onValueChange={setHistoryTab}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <SectionHeading
+              title={historyTab === "contributions" ? listTitle : "Cash-in history"}
+              description={historyTab === "contributions"
+                ? (monthSelected
+                  ? `${listRows.length} contribution${listRows.length === 1 ? "" : "s"} this month`
+                  : "Pick a month above to see every entry for that month")
+                : "All money received from recorded investment redemptions"}
+            />
+            <TabsList aria-label="Investment history type">
+              <TabsTrigger value="contributions">Contributions</TabsTrigger>
+              <TabsTrigger value="redemptions">Cash-ins</TabsTrigger>
+            </TabsList>
+          </div>
+          <TabsContent value="contributions">
+            <InvestmentList rows={listRows} />
+          </TabsContent>
+          <TabsContent value="redemptions">
+            <RedemptionList rows={investmentRedemptions} />
+          </TabsContent>
+        </Tabs>
       </Panel>
 
       <div className="grid gap-4 lg:grid-cols-5">
@@ -348,6 +372,40 @@ function InvestmentList({ rows }: { rows: Investment[] }) {
           </span>
         </li>
       ))}
+    </ul>
+  );
+}
+
+function RedemptionList({ rows }: { rows: InvestmentRedemption[] }) {
+  if (rows.length === 0) {
+    return <EmptyState message="No investment cash-ins recorded yet." />;
+  }
+
+  return (
+    <ul className="divide-y divide-border">
+      {[...rows]
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map((row, i) => (
+          <li
+            key={`${row.date}-${row.category}-${row.user}-${i}`}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-2.5 first:pt-0 last:pb-0"
+          >
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="num mt-0.5 w-7 shrink-0 text-xs text-muted-foreground">#{i + 1}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-foreground">
+                  {row.description || row.category}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {row.category} · {userLabel(row.user)} · {fullDateLabel(row.date)}
+                </p>
+              </div>
+            </div>
+            <span className="num shrink-0 text-sm font-semibold text-foreground">
+              {money(row.amount)}
+            </span>
+          </li>
+        ))}
     </ul>
   );
 }

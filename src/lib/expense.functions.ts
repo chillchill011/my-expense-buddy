@@ -1103,14 +1103,17 @@ export const undoInvestmentRedemption = createServerFn({ method: "POST" })
     category: string;
     user: string;
     description: string;
-  }) => ({
-    row: Number(input.row),
-    date: String(input.date ?? ""),
-    amount: Number(input.amount),
-    category: String(input.category ?? "").trim(),
-    user: String(input.user ?? "").trim(),
-    description: String(input.description ?? "").trim(),
-  }))
+  }) => {
+    const row = Number(input.row);
+    const date = String(input.date ?? "").trim();
+    const amount = Number(input.amount);
+    const category = String(input.category ?? "").trim();
+    const user = String(input.user ?? "").trim();
+    if (!Number.isInteger(row) || row < 2) throw new Error("Invalid cash-in row.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Invalid cash-in date.");
+    if (!Number.isFinite(amount) || amount <= 0 || !category || !user) throw new Error("Invalid cash-in details.");
+    return { row, date, amount, category, user, description: String(input.description ?? "").trim() };
+  })
   .handler(async ({ data, context }): Promise<{ status: "removed" | "skipped"; message?: string }> => {
     const { a1, deleteRow, getRange } = await import("./sheets.server");
     const { invalidateExpenseCache } = await import("./expense-data.server");
